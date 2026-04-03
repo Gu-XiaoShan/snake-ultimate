@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python snake_ultimate.py)",
+      "Bash(python snake_debug.py)"
+    ]
+  }
+}
