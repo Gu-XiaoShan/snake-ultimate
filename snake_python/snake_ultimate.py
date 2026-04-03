@@ -6,11 +6,13 @@ A炫酷贪吃蛇游戏 with neon effects, combos, and more!
 """
 
 import pygame
+import pygame.mixer
 import sys
 import random
 import math
 import os
 from collections import deque
+import struct
 
 # Constants
 CELL = 20
@@ -157,6 +159,99 @@ class Particle:
         surface.blit(temp_surf, (self.x - size - 2, self.y - size - 2))
 
 
+class SoundGenerator:
+    """Generate simple sound effects programmatically."""
+
+    def __init__(self):
+        self.sample_rate = 44100
+        self.sounds = {}
+        self._generate_sounds()
+
+    def _generate_wave(self, frequency, duration, wave_type='sine', volume=0.3):
+        """Generate a wave buffer."""
+        num_samples = int(self.sample_rate * duration)
+        buffer = []
+        for i in range(num_samples):
+            t = i / self.sample_rate
+            if wave_type == 'sine':
+                sample = math.sin(2 * math.pi * frequency * t)
+            elif wave_type == 'square':
+                sample = 1.0 if math.sin(2 * math.pi * frequency * t) > 0 else -1.0
+            elif wave_type == 'sawtooth':
+                sample = 2 * (t * frequency - math.floor(0.5 + t * frequency))
+            elif wave_type == 'triangle':
+                sample = abs(4 * (t * frequency - math.floor(t * frequency + 0.5))) - 1
+            else:
+                sample = math.sin(2 * math.pi * frequency * t)
+
+            # Apply envelope
+            envelope = 1.0
+            if i < num_samples * 0.1:
+                envelope = i / (num_samples * 0.1)
+            elif i > num_samples * 0.7:
+                envelope = 1.0 - (i - num_samples * 0.7) / (num_samples * 0.3)
+
+            buffer.append(int(sample * envelope * volume * 32767))
+        return buffer
+
+    def _create_sound(self, wave_data):
+        """Create pygame Sound from wave data."""
+        # Convert to stereo 16-bit
+        stereo_data = []
+        for sample in wave_data:
+            stereo_data.append(sample)
+            stereo_data.append(sample)
+
+        byte_data = struct.pack('<' + 'h' * len(stereo_data), *stereo_data)
+        return pygame.mixer.Sound(buffer=byte_data)
+
+    def _generate_sounds(self):
+        """Generate all game sounds."""
+        # Eat normal food - ascending blip
+        eat_wave = []
+        for i, freq in enumerate([440, 550, 660]):
+            eat_wave.extend(self._generate_wave(freq, 0.08, 'sine', 0.25))
+        self.sounds['eat'] = self._create_sound(eat_wave)
+
+        # Eat super food - bright chime
+        super_wave = []
+        for freq in [523, 659, 784, 1047]:
+            super_wave.extend(self._generate_wave(freq, 0.1, 'sine', 0.3))
+        self.sounds['super'] = self._create_sound(super_wave)
+
+        # Level up - fanfare
+        level_wave = []
+        notes = [523, 659, 784, 659, 784, 1047]
+        for freq in notes:
+            level_wave.extend(self._generate_wave(freq, 0.12, 'triangle', 0.25))
+        self.sounds['levelup'] = self._create_sound(level_wave)
+
+        # Combo effect
+        combo_wave = []
+        for i in range(3):
+            combo_wave.extend(self._generate_wave(880 + i * 110, 0.06, 'square', 0.15))
+        self.sounds['combo'] = self._create_sound(combo_wave)
+
+        # Death sound - descending buzz
+        death_wave = []
+        for i in range(20):
+            freq = max(100, 400 - i * 15)
+            death_wave.extend(self._generate_wave(freq, 0.05, 'sawtooth', 0.2 - i * 0.008))
+        self.sounds['death'] = self._create_sound(death_wave)
+
+        # Move/turn sound (subtle)
+        move_wave = self._generate_wave(200, 0.03, 'sine', 0.05)
+        self.sounds['move'] = self._create_sound(move_wave)
+
+    def play(self, name):
+        """Play a sound by name."""
+        if name in self.sounds:
+            try:
+                self.sounds[name].play()
+            except Exception:
+                pass
+
+
 class Trail:
     """Snake trail effect."""
 
@@ -186,6 +281,7 @@ class SnakeGame:
 
     def __init__(self):
         pygame.init()
+        pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
         self.width = WINDOW_WIDTH
         self.height = WINDOW_HEIGHT
         self.screen = pygame.display.set_mode((self.width, self.height), pygame.RESIZABLE)
@@ -194,6 +290,10 @@ class SnakeGame:
 
         self.cols = self.width // CELL
         self.rows = self.height // CELL
+
+        # Sound
+        self.sound_enabled = True
+        self.sound_gen = SoundGenerator()
 
         # Game state
         self.state = 'idle'  # idle, running, paused, dead
@@ -317,6 +417,11 @@ class SnakeGame:
         """Trigger screen shake."""
         self.shake_amount = amount
 
+    def play_sound(self, name):
+        """Play a sound effect if enabled."""
+        if self.sound_enabled:
+            self.sound_gen.play(name)
+
     def spawn_particles(self, gx, gy, color, count=12):
         """Spawn particles at grid position."""
         cx = gx * CELL + CELL // 2
@@ -380,6 +485,8 @@ class SnakeGame:
                 self.combo = min(self.combo + 1, 10)
                 gain = int(gain * (1 + self.combo * 0.2))
                 self.show_combo_effect()
+                if self.combo > 2:
+                    self.play_sound('combo')
             else:
                 self.combo = 1
             self.last_eat_time = now
@@ -387,10 +494,12 @@ class SnakeGame:
             if self.score > self.best_score:
                 self.best_score = self.score
             self.spawn_particles(new_hx, new_hy, SKINS[self.skin]['glow'], 20)
+            self.play_sound('eat')
             new_level = len(self.snake) // 10 + 1
             if new_level > self.level:
                 self.level = new_level
                 self.shake(10)
+                self.play_sound('levelup')
             self.food = self.rnd_food()
             self.spawn_super_food()
         elif self.super_food and new_hx == self.super_food[0] and new_hy == self.super_food[1]:
@@ -402,6 +511,7 @@ class SnakeGame:
             self.spawn_particles(new_hx, new_hy, (255, 215, 0), 40)
             self.spawn_particles(new_hx, new_hy, (255, 102, 0), 30)
             self.shake(15)
+            self.play_sound('super')
             self.super_food = None
 
         if not ate:
@@ -420,6 +530,7 @@ class SnakeGame:
         """Handle death."""
         self.state = 'dead'
         self.shake(20)
+        self.play_sound('death')
         for i, seg in enumerate(self.snake):
             self.spawn_particles(seg[0], seg[1], SKINS[self.skin]['glow'], 8)
 
