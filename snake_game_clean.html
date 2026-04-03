@@ -1,0 +1,35 @@
+
+<div id="app" style="position:relative;font-family:var(--font-sans);display:flex;flex-direction:column;align-items:center;padding:1.25rem 0 1rem;gap:10px;min-height:590px;">
+
+<div style="width:400px;display:flex;justify-content:space-between;align-items:center;">
+  <div style="display:flex;align-items:baseline;gap:8px;">
+    <span style="font-size:13px;color:var(--color-text-secondary);">得分</span>
+    <span id="score-el" style="font-size:26px;font-weight:500;color:var(--color-text-primary);">0</span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span id="diff-badge" style="display:none;font-size:11px;padding:3px 10px;border-radius:20px;background:#e0f5ea;color:#0F6E56;"></span>
+    <button id="pause-btn" onclick="togglePause()" style="display:none;padding:5px 14px;font-size:13px;">暂停</button>
+    <button onclick="openBoard()" style="padding:5px 14px;font-size:13px;">排行榜</button>
+  </div>
+</div>
+
+<div style="position:relative;width:400px;height:400px;border-radius:12px;overflow:hidden;border:0.5px solid var(--color-border-secondary);">
+  <canvas id="gc" width="400" height="400" style="display:block;"></canvas>
+
+  <div id="ov-start" style="position:absolute;inset:0;background:#f2fbf6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;">
+    <div style="font-size:30px;font-weight:500;letter-spacing:6px;color:#085041;">贪吃蛇</div>
+    <div style="font-size:13px;color:#9ab;letter-spacing:0.5px;">选择难度开始游戏</div>
+    <div style="display:flex;gap:10px;">
+      <button onclick="startGame('easy')" style="padding:10px 22px;font-size:14px;">简单</button>
+      <button onclick="startGame('medium')" style="padding:10px 22px;font-size:14px;color:#0F6E56;border-color:#0F6E56;">普通</button>
+      <button onclick="startGame('hard')" style="padding:10px 22px;font-size:14px;">困难</button>
+    </div>
+    <div style="font-size:11px;color:#bcd;letter-spacing:0.3px;">↑↓←→ / WASD 移动 &nbsp;·&nbsp; Space 暂停 &nbsp;·&nbsp; 穿墙传送</div>
+  </div>
+
+  <div id="ov-pause" style="position:absolute;inset:0;background:rgba(242,251,246,0.9);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;">
+    <div style="font-size:22px;font-weight:500;color:#085041;">已暂停</div>
+    <button onclick="togglePause()" style="padding:10px 30px;font-size:14px;">继续游戏</button>
+  </div>
+
+  <div id="ov-gameover" style="position:absolute;inset:0;background:#f
